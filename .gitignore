@@ -1,0 +1,11 @@
+/target/
+/datos/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.tmp
+vigia_estado.json
+
+# Copia del ejecutable que deja iniciar_vigia.bat
+/vigia.exe

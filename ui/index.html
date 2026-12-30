@@ -1,0 +1,1144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vigía</title>
+<style>
+/* ---------- Colores: claro y oscuro ---------- */
+:root {
+  --fondo: #eef1f5; --panel: #ffffff; --panel-2: #f6f8fb; --texto: #172033; --suave: #5a6478;
+  --borde: #d9dee7; --acento: #1d5fd6; --acento-suave: #dce7fb; --sobre-acento: #ffffff;
+  --ok: #15803d; --alerta: #b45309; --peligro: #b91c1c;
+  --cpu: #1d5fd6; --mem: #8b3fd9; --rx: #0e8fa8; --tx: #e0590b; --io: #3f8f3a;
+  --sombra: 0 1px 2px rgba(16, 24, 40, .06);
+  color-scheme: light;
+}
+:root[data-tema="oscuro"] {
+  --fondo: #0d1016; --panel: #151a23; --panel-2: #1b2130; --texto: #e5e9f0; --suave: #97a1b4;
+  --borde: #273042; --acento: #5b9cff; --acento-suave: #1c2d4d; --sobre-acento: #0d1016;
+  --ok: #4ade80; --alerta: #fbbf24; --peligro: #f87171;
+  --cpu: #5b9cff; --mem: #c084fc; --rx: #22d3ee; --tx: #fb923c; --io: #86efac;
+  --sombra: none;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--fondo); color: var(--texto);
+  font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+button, input, select { font: inherit; color: inherit; }
+button {
+  background: var(--panel); border: 1px solid var(--borde); border-radius: 6px;
+  padding: 5px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--acento); }
+button.activo { background: var(--acento); color: var(--sobre-acento); border-color: var(--acento); }
+button:focus-visible, input:focus-visible, select:focus-visible, tr:focus-visible {
+  outline: 2px solid var(--acento); outline-offset: 1px;
+}
+input, select {
+  background: var(--panel); border: 1px solid var(--borde); border-radius: 6px; padding: 5px 8px;
+}
+h1, h2, h3 { font-weight: 600; margin: 0; }
+h2 { font-size: 17px; }
+h3 { font-size: 14px; }
+
+/* ---------- Estructura ---------- */
+header {
+  display: flex; align-items: center; gap: 18px; padding: 10px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--borde); position: sticky; top: 0; z-index: 5;
+}
+header h1 { font-size: 18px; letter-spacing: .2px; }
+header h1 span { color: var(--acento); }
+nav { display: flex; gap: 6px; flex-wrap: wrap; }
+nav button { border-color: transparent; background: transparent; }
+nav button.activo { background: var(--acento-suave); color: var(--texto); border-color: transparent; font-weight: 600; }
+.espacio { flex: 1; }
+#estado-propio { color: var(--suave); font-size: 12.5px; text-align: right; }
+main { padding: 18px 20px 40px; max-width: 1500px; margin: 0 auto; }
+section[data-vista] { display: none; }
+section[data-vista].visible { display: block; }
+.fila { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.fila.entre { justify-content: space-between; }
+.panel {
+  background: var(--panel); border: 1px solid var(--borde); border-radius: 8px;
+  padding: 14px 16px; box-shadow: var(--sombra);
+}
+.bloque { margin-top: 14px; }
+.suave { color: var(--suave); }
+.chico { font-size: 12.5px; }
+.aviso-token {
+  display: none; margin: 30px auto; max-width: 560px; text-align: center;
+}
+
+/* ---------- Tarjetas de la vista Ahora ---------- */
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.tarjeta .titulo { color: var(--suave); font-size: 12.5px; }
+.tarjeta .valor { font-size: 24px; font-weight: 600; margin: 2px 0 6px; }
+.tarjeta canvas { width: 100%; height: 54px; display: block; }
+.unidades { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 22px; }
+.barra { height: 8px; background: var(--panel-2); border: 1px solid var(--borde); border-radius: 4px; overflow: hidden; }
+.barra > div { height: 100%; background: var(--acento); }
+.barra.alta > div { background: var(--peligro); }
+
+/* ---------- Tablas ---------- */
+.tabla-caja { overflow: auto; max-height: calc(100vh - 210px); border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; font-size: 12.5px; color: var(--suave); z-index: 1; }
+th[data-col] { cursor: pointer; user-select: none; }
+th[data-col]:hover { color: var(--texto); }
+th .flecha { color: var(--acento); }
+td.num, th.num { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--panel-2); }
+tbody tr.elegido { background: var(--acento-suave); }
+.nombre-app { font-weight: 600; }
+.nombre-app small { font-weight: 400; color: var(--suave); margin-left: 6px; }
+.recorte { max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+.celda-barra { position: relative; min-width: 90px; }
+.celda-barra .relleno { position: absolute; left: 0; top: 4px; bottom: 4px; background: var(--acento-suave); border-radius: 3px; }
+.celda-barra span { position: relative; }
+.etiqueta { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; border: 1px solid var(--borde); color: var(--suave); }
+.etiqueta.nueva { color: var(--alerta); border-color: var(--alerta); }
+
+/* ---------- Panel de detalle ---------- */
+#detalle {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw);
+  background: var(--panel); border-left: 1px solid var(--borde); box-shadow: -8px 0 24px rgba(0,0,0,.12);
+  padding: 18px 20px; overflow: auto; transform: translateX(105%); transition: transform .18s ease; z-index: 10;
+}
+#detalle.abierto { transform: none; }
+#detalle dl { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; margin: 14px 0; }
+#detalle dt { color: var(--suave); }
+#detalle dd { margin: 0; word-break: break-all; }
+#detalle canvas { width: 100%; height: 90px; display: block; }
+.explicacion { background: var(--panel-2); border: 1px solid var(--borde); border-radius: 6px; padding: 10px 12px; }
+
+/* ---------- Historial ---------- */
+#grafico-historial { width: 100%; height: 260px; display: block; cursor: crosshair; }
+.leyenda { display: flex; gap: 16px; font-size: 12.5px; color: var(--suave); }
+.leyenda i { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin-right: 6px; }
+.dos-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .dos-col { grid-template-columns: 1fr; } }
+/* En pantallas angostas el menú pasa a su propia fila completa, en vez de
+   partirse y dejar una pestaña sola en una segunda línea. */
+@media (max-width: 1180px) {
+  header { flex-wrap: wrap; row-gap: 6px; }
+  nav { order: 3; width: 100%; }
+}
+.vacio { padding: 26px; text-align: center; color: var(--suave); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vig<span>í</span>a</h1>
+  <nav id="nav"></nav>
+  <div class="espacio"></div>
+  <div id="estado-propio"></div>
+  <button id="boton-tema" title="Cambiar entre modo claro y oscuro">Modo oscuro</button>
+</header>
+
+<div id="sin-conexion" role="alert" style="display:none;background:var(--peligro);color:#fff;padding:8px 20px;text-align:center">
+  Sin conexión con Vigía: los datos de esta página no se están actualizando. ¿Está abierto? Vuelve a abrirlo con <b>iniciar_vigia.bat</b>.
+</div>
+<div id="aviso-token" class="panel aviso-token">
+  <h2>Falta la llave de acceso</h2>
+  <p class="suave">Por seguridad, Vigía solo responde a la ventana que abrió al iniciarse.
+  Cierra esta pestaña y abre Vigía con <b>iniciar_vigia.bat</b>.</p>
+</div>
+
+<main id="principal">
+  <!-- ===================== AHORA ===================== -->
+  <section data-vista="ahora">
+    <div class="tarjetas">
+      <div class="panel tarjeta"><div class="titulo">Procesador (CPU)</div><div class="valor" id="v-cpu">–</div><canvas id="g-cpu"></canvas></div>
+      <div class="panel tarjeta"><div class="titulo">Memoria en uso</div><div class="valor" id="v-mem">–</div><canvas id="g-mem"></canvas></div>
+      <div class="panel tarjeta"><div class="titulo">Red: bajada / subida</div><div class="valor" id="v-red">–</div><canvas id="g-red"></canvas></div>
+      <div class="panel tarjeta"><div class="titulo">Lectura y escritura de procesos</div><div class="valor" id="v-io">–</div><canvas id="g-io"></canvas></div>
+      <div class="panel tarjeta" id="tarjeta-bateria" style="display:none"><div class="titulo">Batería</div><div class="valor" id="v-bateria">–</div>
+        <div class="barra"><div id="b-bateria"></div></div><div class="suave chico" id="d-bateria" style="margin-top:6px"></div></div>
+    </div>
+    <div class="panel bloque">
+      <div class="fila entre"><h3>Unidades</h3><span class="suave chico" id="adaptadores"></span></div>
+      <div class="unidades bloque" id="unidades"></div>
+    </div>
+    <div class="fila entre bloque">
+      <div class="fila">
+        <input id="filtro" type="search" placeholder="Filtrar por nombre, empresa, ruta o PID" size="40" aria-label="Filtrar procesos">
+        <label class="fila chico" style="gap:6px"><input type="checkbox" id="agrupar"> Agrupar por aplicación</label>
+      </div>
+      <span class="suave chico" id="resumen-procesos"></span>
+    </div>
+    <div class="tabla-caja bloque">
+      <table id="tabla-procesos">
+        <thead><tr>
+          <th data-col="nombre">Nombre</th>
+          <th data-col="pid" class="num">PID</th>
+          <th data-col="cpu" class="num">CPU</th>
+          <th data-col="memoria" class="num">Memoria</th>
+          <th data-col="io" class="num">E/S</th>
+          <th data-col="inicio_ms">Inicio</th>
+          <th data-col="empresa">Empresa</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== HISTORIAL ===================== -->
+  <section data-vista="historial">
+    <div class="fila entre">
+      <div class="fila" id="rangos-historial"></div>
+      <label class="fila chico" style="gap:6px">Ir a un momento:
+        <input type="datetime-local" id="momento-elegido"></label>
+    </div>
+    <div class="panel bloque">
+      <div class="fila entre">
+        <div class="leyenda">
+          <span><i style="background:var(--cpu)"></i>CPU promedio</span>
+          <span><i style="background:var(--cpu);opacity:.35;height:8px"></i>CPU máxima</span>
+          <span><i style="background:var(--mem)"></i>Memoria</span>
+        </div>
+        <span class="suave chico">Haz clic en el gráfico para ver qué consumía más en ese momento.</span>
+      </div>
+      <canvas id="grafico-historial" class="bloque"></canvas>
+    </div>
+    <div class="panel bloque" id="momento"><div class="vacio">Elige un momento en el gráfico.</div></div>
+    <div class="fila bloque">
+      <span class="suave chico">Exportar el rango elegido a CSV (para Excel):</span>
+      <button data-exportar="sistema">Totales del sistema por minuto</button>
+      <button data-exportar="apps">Uso por aplicación por minuto</button>
+    </div>
+  </section>
+
+  <!-- ===================== APLICACIONES ===================== -->
+  <section data-vista="aplicaciones">
+    <div class="fila entre">
+      <div class="fila" id="periodos-apps"></div>
+      <label class="fila chico" style="gap:6px">Ordenar por
+        <select id="orden-apps">
+          <option value="cpu">CPU</option><option value="memoria">Memoria</option><option value="io">Lectura y escritura</option>
+        </select></label>
+    </div>
+    <p class="suave chico">Uso por aplicación: todos los procesos con el mismo nombre de ejecutable suman como uno.
+      «Promedio» cuenta todo el período, incluso cuando la aplicación estaba cerrada.</p>
+    <div class="tabla-caja"><table id="tabla-apps"><thead><tr>
+      <th>Aplicación</th><th class="num">CPU promedio</th><th class="num">CPU máxima</th>
+      <th class="num">Memoria promedio</th><th class="num">Memoria máxima</th><th class="num">Lectura y escritura</th><th class="num" title="Minutos en que la aplicación estuvo entre las que más consumían (las pequeñas se guardan juntas como «otras»)">Minutos destacada</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <!-- ===================== SEMANA ===================== -->
+  <section data-vista="semana">
+    <div class="fila entre"><h2>Resumen de los últimos 7 días</h2><span class="suave chico" id="semana-cobertura"></span></div>
+    <div class="tarjetas bloque" id="semana-tarjetas"></div>
+    <div class="panel bloque"><h3>Carga promedio por día</h3><canvas id="g-semana" class="bloque" style="width:100%;height:160px;display:block"></canvas></div>
+    <div class="dos-col bloque">
+      <div class="panel"><h3>Aplicaciones que más CPU usaron</h3><div id="semana-cpu" class="bloque"></div></div>
+      <div class="panel"><h3>Aplicaciones que más memoria usaron</h3><div id="semana-mem" class="bloque"></div></div>
+    </div>
+    <div class="dos-col bloque">
+      <div class="panel"><h3>Momentos de mayor uso de CPU</h3><div id="semana-picos-cpu" class="bloque"></div></div>
+      <div class="panel"><h3>Momentos de mayor uso de memoria</h3><div id="semana-picos-mem" class="bloque"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== DISCO ===================== -->
+  <section data-vista="disco">
+    <div class="panel">
+      <div class="fila entre">
+        <div class="fila">
+          <input id="ruta-disco" size="46" placeholder="Carpeta o unidad, por ejemplo C:\Users\yo\Descargas" aria-label="Carpeta a analizar">
+          <button id="analizar-disco" class="activo">Analizar</button>
+          <span class="fila" id="atajos-disco"></span>
+        </div>
+        <label class="fila chico" style="gap:6px">Análisis guardados
+          <select id="lista-disco"></select></label>
+      </div>
+      <p class="suave chico">Vigía solo mide: nunca borra ni mueve archivos. Se saltan enlaces y uniones (para no contar dos veces) y las carpetas sin permiso se cuentan como errores y se omiten.</p>
+      <div id="progreso-disco" class="bloque" style="display:none"></div>
+    </div>
+    <div id="resultado-disco"></div>
+  </section>
+
+  <!-- ===================== INICIO ===================== -->
+  <section data-vista="inicio">
+    <div class="fila entre">
+      <p class="suave chico" style="margin:0">Programas que Windows abre al iniciar sesión, leídos de las claves <b>Run</b> del registro y de las carpetas de inicio.
+        Vigía solo los muestra: para desactivar uno usa el Administrador de tareas → Aplicaciones de arranque.</p>
+      <button id="revisar-inicio">Revisar ahora</button>
+    </div>
+    <div class="tabla-caja bloque"><table id="tabla-inicio"><thead><tr>
+      <th>Nombre</th><th>Estado</th><th>Empresa</th><th>Comando</th><th>Origen</th>
+    </tr></thead><tbody></tbody></table></div>
+    <div class="panel bloque"><h3>Cambios detectados</h3><div id="cambios-inicio" class="bloque"></div></div>
+  </section>
+
+  <!-- ===================== CONEXIONES ===================== -->
+  <section data-vista="conexiones">
+    <p class="suave chico" style="margin-top:0">Qué programas tienen conexiones abiertas y hacia qué direcciones. Vigía no lee el contenido de las conexiones ni consulta nombres de dominio.</p>
+    <div class="panel"><div class="fila entre"><h3>Puertos en escucha</h3><span class="suave chico">Los puertos marcados en naranja aceptan conexiones de otros equipos si el firewall lo permite.</span></div>
+      <div class="tabla-caja bloque" style="max-height:360px"><table id="tabla-escucha"><thead><tr>
+        <th>Programa</th><th class="num">PID</th><th>Protocolo</th><th class="num">Puerto</th><th>Dirección</th><th>Accesible desde</th>
+      </tr></thead><tbody></tbody></table></div></div>
+    <div class="panel bloque"><div class="fila entre"><h3>Conexiones activas</h3>
+      <div class="fila"><input id="filtro-conexiones" type="search" placeholder="Filtrar por programa o dirección" size="32" aria-label="Filtrar conexiones">
+      <button id="refrescar-conexiones">Actualizar</button></div></div>
+      <div class="tabla-caja bloque"><table id="tabla-conexiones"><thead><tr>
+        <th>Programa</th><th class="num">PID</th><th>Protocolo</th><th>Local</th><th>Remota</th><th>Destino</th><th>Estado</th>
+      </tr></thead><tbody></tbody></table></div></div>
+  </section>
+
+  <!-- ===================== AVISOS ===================== -->
+  <section data-vista="avisos">
+    <div class="fila entre"><h2>Avisos</h2><button id="marcar-vistos">Marcar todos como vistos</button></div>
+    <div id="reglas" class="bloque"></div>
+    <div class="panel bloque"><div id="lista-avisos"></div></div>
+  </section>
+</main>
+
+<aside id="detalle" aria-label="Detalle del proceso">
+  <div class="fila entre"><h2>¿Qué es esto?</h2><button id="cerrar-detalle">Cerrar</button></div>
+  <div id="detalle-cuerpo"></div>
+</aside>
+
+<script>
+"use strict";
+// =====================================================================
+// Utilidades
+// =====================================================================
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf1 = new Intl.NumberFormat("es", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat("es", { maximumFractionDigits: 0 });
+function bytes(b) {
+  if (b == null) return "–";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0, v = Number(b);
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i < 2 ? nf0.format(v) : nf1.format(v)) + " " + u[i];
+}
+const porSeg = (b) => bytes(b) + "/s";
+const pct = (v) => (v == null ? "–" : nf1.format(v) + " %");
+function hora(ms, conFecha) {
+  if (!ms) return "–";
+  const d = new Date(ms), hoy = new Date();
+  const h = d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+  if (!conFecha && d.toDateString() === hoy.toDateString()) return h;
+  return d.toLocaleDateString("es", { day: "2-digit", month: "2-digit" }) + " " + h;
+}
+function duracion(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return m + " min";
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + " h " + (m % 60) + " min";
+  return Math.floor(h / 24) + " días " + (h % 24) + " h";
+}
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// =====================================================================
+// Token y llamadas a la API
+// =====================================================================
+(function leerToken() {
+  const m = location.hash.match(/token=([0-9a-f]+)/);
+  if (m) {
+    sessionStorage.setItem("vigia-token", m[1]);
+    history.replaceState(null, "", location.pathname); // quita el token de la barra
+  }
+})();
+const TOKEN = sessionStorage.getItem("vigia-token") || "";
+let sinToken = false;
+async function api(ruta, opciones = {}) {
+  let r;
+  try {
+    r = await fetch(ruta, { ...opciones, headers: { "X-Vigia-Token": TOKEN, ...(opciones.headers || {}) } });
+  } catch (e) {
+    // Vigía no responde (se cerró o se está reiniciando).
+    $("#sin-conexion").style.display = "block";
+    throw e;
+  }
+  $("#sin-conexion").style.display = "none";
+  if (r.status === 401) { mostrarSinToken(); throw new Error("sin token"); }
+  const datos = await r.json();
+  if (!r.ok) throw new Error(datos.error || r.statusText);
+  return datos;
+}
+function mostrarSinToken() {
+  if (sinToken) return;
+  sinToken = true;
+  $("#principal").style.display = "none";
+  $("#aviso-token").style.display = "block";
+}
+
+// =====================================================================
+// Tema claro / oscuro
+// =====================================================================
+function aplicarTema(t) {
+  document.documentElement.dataset.tema = t;
+  $("#boton-tema").textContent = t === "oscuro" ? "Modo claro" : "Modo oscuro";
+  localStorage.setItem("vigia-tema", t);
+  redibujarTodo();
+}
+$("#boton-tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro");
+
+// =====================================================================
+// Navegación entre vistas
+// =====================================================================
+const VISTAS = [
+  ["ahora", "Ahora"], ["historial", "Historial"], ["aplicaciones", "Aplicaciones"], ["semana", "Semana"], ["disco", "Disco"], ["inicio", "Inicio"], ["conexiones", "Conexiones"], ["avisos", "Avisos"],
+];
+let vista = "ahora";
+function irA(v) {
+  vista = v;
+  $$("section[data-vista]").forEach((s) => s.classList.toggle("visible", s.dataset.vista === v));
+  $$("#nav button").forEach((b) => b.classList.toggle("activo", b.dataset.v === v));
+  location.replace("#" + v);
+  const al = AL_ENTRAR[v];
+  if (al) al();
+}
+const AL_ENTRAR = {};
+function armarNav() {
+  $("#nav").innerHTML = VISTAS.filter(([v]) => $(`section[data-vista="${v}"]`))
+    .map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("");
+  $$("#nav button").forEach((b) => (b.onclick = () => irA(b.dataset.v)));
+}
+
+// =====================================================================
+// Gráficos (canvas, dibujados a mano)
+// =====================================================================
+// Prepara un canvas para la densidad de píxeles de la pantalla.
+function lienzo(canvas) {
+  const r = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(r.width * dpr));
+  canvas.height = Math.max(1, Math.round(r.height * dpr));
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: r.width, h: r.height };
+}
+// Mini gráfico de línea para las tarjetas. series: [{valores, color}]
+function miniGrafico(canvas, series, max) {
+  const { ctx, w, h } = lienzo(canvas);
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = css("--borde"); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h - .5); ctx.lineTo(w, h - .5); ctx.stroke();
+  for (const s of series) {
+    const n = s.valores.length;
+    if (n < 2) continue;
+    const tope = max || Math.max(1, ...s.valores, ...(series.flatMap((x) => x.valores)));
+    ctx.beginPath();
+    s.valores.forEach((v, i) => {
+      const x = (i / (n - 1)) * w, y = h - 2 - (v / tope) * (h - 6);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = css(s.color); ctx.lineWidth = 1.6; ctx.stroke();
+    if (s.area) {
+      ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+      ctx.globalAlpha = .12; ctx.fillStyle = css(s.color); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+}
+
+// =====================================================================
+// Vista AHORA
+// =====================================================================
+let ultima = null, vivo = [], pidVigia = 0;
+let orden = { col: "cpu", desc: true };
+let elegido = null; // {pid, inicio}
+async function actualizarAhora() {
+  try {
+    const d = await api("/api/ahora");
+    if (!d.muestra) return;
+    ultima = d.muestra; vivo = d.vivo;
+    pintarAhora();
+    if (elegido) pintarDetalle();
+  } catch (e) { console.warn(e); }
+}
+function pintarAhora() {
+  const s = ultima.sistema;
+  $("#v-cpu").textContent = pct(s.cpu);
+  $("#v-mem").textContent = `${bytes(s.mem_usada)} de ${bytes(s.mem_total)}`;
+  $("#v-red").textContent = `${porSeg(s.red_rx_bps)} / ${porSeg(s.red_tx_bps)}`;
+  const io = vivo.length ? vivo[vivo.length - 1].io_bps : 0;
+  $("#v-io").textContent = porSeg(io);
+  miniGrafico($("#g-cpu"), [{ valores: vivo.map((p) => p.cpu), color: "--cpu", area: true }], 100);
+  miniGrafico($("#g-mem"), [{ valores: vivo.map((p) => (p.mem_usada / p.mem_total) * 100), color: "--mem", area: true }], 100);
+  miniGrafico($("#g-red"), [{ valores: vivo.map((p) => p.red_rx_bps), color: "--rx" }, { valores: vivo.map((p) => p.red_tx_bps), color: "--tx" }]);
+  miniGrafico($("#g-io"), [{ valores: vivo.map((p) => p.io_bps), color: "--io", area: true }]);
+
+  $("#unidades").innerHTML = ultima.unidades.map((u) => {
+    const usado = u.total - u.libre, p = u.total ? (usado / u.total) * 100 : 0;
+    return `<div><div class="fila entre"><span><b>${esc(u.raiz)}</b> ${esc(u.etiqueta)} <span class="suave chico">${esc(u.tipo)}</span></span>
+      <span class="suave chico">${bytes(u.libre)} libres de ${bytes(u.total)}</span></div>
+      <div class="barra ${p > 90 ? "alta" : ""}"><div style="width:${p.toFixed(1)}%"></div></div></div>`;
+  }).join("") || `<span class="suave">Sin unidades.</span>`;
+  // Batería (solo si el equipo tiene).
+  const b = ultima.bateria;
+  $("#tarjeta-bateria").style.display = b ? "" : "none";
+  if (b) {
+    $("#v-bateria").textContent = b.porcentaje != null ? `${b.porcentaje} %` : "–";
+    $("#b-bateria").style.width = `${b.porcentaje ?? 0}%`;
+    $("#b-bateria").parentElement.classList.toggle("alta", (b.porcentaje ?? 100) < 15 && !b.enchufado);
+    const partes = [b.cargando ? "Cargando" : b.enchufado ? "Enchufado" : "Con batería"];
+    if (b.segundos_restantes != null && !b.enchufado) partes.push(`quedan ~${duracion(b.segundos_restantes * 1000)}`);
+    if (b.ahorro) partes.push("ahorro de batería activado");
+    $("#d-bateria").textContent = partes.join(" · ");
+  }
+  $("#adaptadores").textContent = ultima.adaptadores.filter((a) => a.conectado)
+    .map((a) => `${a.nombre}: ↓ ${porSeg(a.rx_bps)} ↑ ${porSeg(a.tx_bps)}`).join(" · ");
+
+  const yo = ultima.procesos.find((p) => p.pid === pidVigia);
+  if (yo) $("#estado-propio").innerHTML = `Vigía usa ${pct(yo.cpu)} de CPU y ${bytes(yo.memoria)}<br>Última muestra ${hora(ultima.ts)}`;
+  if (!punteroApretado) pintarTablaProcesos();
+}
+// Filas de la tabla: procesos sueltos o agrupados por aplicación.
+function filasProcesos() {
+  const f = $("#filtro").value.trim().toLowerCase();
+  let filas = ultima.procesos.map((p) => ({ ...p, io: p.io_lectura_bps + p.io_escritura_bps, n: 1 }));
+  if ($("#agrupar").checked) {
+    const g = new Map();
+    for (const p of filas) {
+      const k = p.nombre.toLowerCase();
+      const a = g.get(k);
+      if (!a) g.set(k, { ...p });
+      else {
+        a.cpu += p.cpu; a.memoria += p.memoria; a.io += p.io; a.n += 1;
+        // La fila agrupada representa al proceso más antiguo del grupo:
+        // PID, hora de inicio y ruta salen del mismo proceso, así el panel
+        // de detalle lo encuentra.
+        if (p.inicio_ms && (!a.inicio_ms || p.inicio_ms < a.inicio_ms)) {
+          Object.assign(a, { pid: p.pid, inicio_ms: p.inicio_ms, ruta: p.ruta, ppid: p.ppid });
+        }
+      }
+    }
+    filas = Array.from(g.values());
+  }
+  if (f) filas = filas.filter((p) => [p.nombre, p.descripcion, p.empresa, p.ruta, String(p.pid)].some((x) => (x || "").toLowerCase().includes(f)));
+  const { col, desc } = orden;
+  filas.sort((a, b) => {
+    let x = a[col], y = b[col];
+    if (typeof x === "string" || typeof y === "string") { x = (x || "").toLowerCase(); y = (y || "").toLowerCase(); }
+    x = x ?? -1; y = y ?? -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1);
+  });
+  return filas;
+}
+function pintarTablaProcesos() {
+  const filas = filasProcesos();
+  const agrupado = $("#agrupar").checked;
+  $$("#tabla-procesos th[data-col]").forEach((th) => {
+    th.querySelector(".flecha")?.remove();
+    if (th.dataset.col === orden.col) th.insertAdjacentHTML("beforeend", ` <span class="flecha">${orden.desc ? "▼" : "▲"}</span>`);
+  });
+  $("#resumen-procesos").textContent = `${filas.length} ${agrupado ? "aplicaciones" : "procesos"} · ${ultima.sistema.n_cpu} procesadores lógicos`;
+  // Recordar qué fila tenía el foco del teclado para devolvérselo.
+  const conFoco = document.activeElement?.closest?.("#tabla-procesos tr");
+  const claveFoco = conFoco ? conFoco.dataset.pid + ":" + conFoco.dataset.inicio : null;
+  $("#tabla-procesos tbody").innerHTML = filas.map((p) => {
+    const sel = elegido && elegido.pid === p.pid && elegido.inicio === (p.inicio_ms || 0) ? "elegido" : "";
+    const nombre = p.descripcion && p.descripcion.toLowerCase() !== p.nombre.toLowerCase()
+      ? `${esc(p.nombre)}<small>${esc(p.descripcion)}</small>` : esc(p.nombre);
+    return `<tr class="${sel}" tabindex="0" data-pid="${p.pid}" data-inicio="${p.inicio_ms || 0}">
+      <td class="nombre-app recorte">${nombre}${agrupado && p.n > 1 ? ` <span class="etiqueta">${p.n}</span>` : ""}</td>
+      <td class="num">${agrupado && p.n > 1 ? "–" : p.pid}</td>
+      <td class="num">${pct(p.cpu)}</td>
+      <td class="num">${bytes(p.memoria)}</td>
+      <td class="num">${p.io > 0 ? porSeg(p.io) : "–"}</td>
+      <td>${hora(p.inicio_ms)}</td>
+      <td class="recorte">${esc(p.empresa || "")}</td></tr>`;
+  }).join("");
+  if (claveFoco) {
+    const [pid, inicio] = claveFoco.split(":");
+    $(`#tabla-procesos tr[data-pid="${pid}"][data-inicio="${inicio}"]`)?.focus({ preventScroll: true });
+  }
+}
+// Mientras hay un botón del ratón apretado sobre la tabla no se redibuja:
+// si no, un clic que cae justo en una actualización se perdería.
+let punteroApretado = false;
+$("#tabla-procesos").addEventListener("pointerdown", () => (punteroApretado = true));
+window.addEventListener("pointerup", () => (punteroApretado = false));
+$$("#tabla-procesos th[data-col]").forEach((th) => (th.onclick = () => {
+  const c = th.dataset.col;
+  orden = { col: c, desc: orden.col === c ? !orden.desc : !["nombre", "empresa"].includes(c) };
+  pintarTablaProcesos();
+}));
+$("#filtro").oninput = () => ultima && pintarTablaProcesos();
+$("#agrupar").onchange = () => ultima && pintarTablaProcesos();
+function abrirDesdeFila(tr) {
+  elegido = { pid: Number(tr.dataset.pid), inicio: Number(tr.dataset.inicio) };
+  pintarTablaProcesos();
+  pintarDetalle();
+  $("#detalle").classList.add("abierto");
+}
+$("#tabla-procesos tbody").addEventListener("click", (e) => { const tr = e.target.closest("tr"); if (tr) abrirDesdeFila(tr); });
+$("#tabla-procesos tbody").addEventListener("keydown", (e) => { if (e.key === "Enter") { const tr = e.target.closest("tr"); if (tr) abrirDesdeFila(tr); } });
+
+// ---------- Panel «¿Qué es esto?» ----------
+function cerrarDetalle() { elegido = null; claveDetalle = null; $("#detalle").classList.remove("abierto"); if (ultima) pintarTablaProcesos(); }
+$("#cerrar-detalle").onclick = cerrarDetalle;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarDetalle(); });
+let claveDetalle = null, pedidoDetalle = 0;
+async function pintarDetalle() {
+  if (!elegido || !ultima) return;
+  const p = ultima.procesos.find((x) => x.pid === elegido.pid && (x.inicio_ms || 0) === elegido.inicio);
+  const cuerpo = $("#detalle-cuerpo");
+  const clave = elegido.pid + ":" + elegido.inicio;
+  if (!p) { cuerpo.innerHTML = `<p class="suave">Este proceso ya terminó.</p>`; claveDetalle = null; return; }
+  // El esqueleto (con los gráficos) se arma solo al cambiar de proceso: así
+  // los gráficos no parpadean cada 2 s.
+  if (clave !== claveDetalle) {
+    claveDetalle = clave;
+    cuerpo.innerHTML = `<div id="detalle-info"></div>
+      <h3 class="bloque">Últimos minutos</h3>
+      <div class="leyenda bloque"><span><i style="background:var(--cpu)"></i>CPU</span><span><i style="background:var(--mem)"></i>Memoria</span></div>
+      <canvas id="g-detalle-cpu" class="bloque"></canvas>
+      <canvas id="g-detalle-mem" class="bloque"></canvas>`;
+  }
+  // Si el usuario está seleccionando texto del panel (p. ej. para copiar la
+  // ruta), no se reemplaza el contenido.
+  const sel = window.getSelection();
+  const seleccionando = sel && !sel.isCollapsed && $("#detalle").contains(sel.anchorNode);
+  if (!seleccionando) {
+    const padre = ultima.procesos.find((x) => x.pid === p.ppid);
+    let explicacion = "";
+    if (p.acceso_limitado) explicacion = `<p class="explicacion chico">Windows no deja leer la ruta de este proceso sin permisos de administrador. Suele tratarse de un componente protegido del sistema.</p>`;
+    else if (!p.empresa) explicacion = `<p class="explicacion chico">El ejecutable no declara empresa ni descripción. No es necesariamente malo (muchas herramientas de desarrollo no lo hacen), pero si no lo reconoces, revisa la ruta.</p>`;
+    $("#detalle-info").innerHTML = `
+      <h3 class="bloque">${esc(p.descripcion || p.nombre)}</h3>
+      <dl>
+        <dt>Ejecutable</dt><dd>${esc(p.nombre)}</dd>
+        <dt>Empresa</dt><dd>${esc(p.empresa || "No declarada")}</dd>
+        <dt>Descripción</dt><dd>${esc(p.descripcion || "No declarada")}</dd>
+        <dt>Ruta</dt><dd>${esc(p.ruta || "No disponible")}</dd>
+        <dt>PID</dt><dd>${p.pid}</dd>
+        <dt>Iniciado por</dt><dd>${padre ? `${esc(padre.nombre)} (PID ${padre.pid})` : `PID ${p.ppid} (ya terminó)`}</dd>
+        <dt>Hora de inicio</dt><dd>${p.inicio_ms ? `${new Date(p.inicio_ms).toLocaleString("es")} (hace ${duracion(ultima.ts - p.inicio_ms)})` : "–"}</dd>
+        <dt>CPU</dt><dd>${pct(p.cpu)}</dd>
+        <dt>Memoria</dt><dd>${bytes(p.memoria)} privada en RAM · ${bytes(p.memoria_fisica)} en RAM incluida la compartida · ${bytes(p.memoria_comprometida)} comprometida</dd>
+        <dt>Lectura / escritura</dt><dd>${porSeg(p.io_lectura_bps)} / ${porSeg(p.io_escritura_bps)} · total ${bytes(p.io_lectura_total)} / ${bytes(p.io_escritura_total)}</dd>
+        <dt>Hilos · manijas</dt><dd>${p.hilos} · ${p.manijas}</dd>
+      </dl>
+      ${explicacion}`;
+  }
+  // Cada pedido lleva un número; si al volver ya hay uno más nuevo (o se
+  // eligió otro proceso), la respuesta se descarta.
+  const numero = ++pedidoDetalle;
+  try {
+    const d = await api(`/api/proceso?pid=${p.pid}&inicio=${p.inicio_ms || 0}`);
+    if (numero !== pedidoDetalle || clave !== claveDetalle) return;
+    miniGrafico($("#g-detalle-cpu"), [{ valores: d.serie.map((x) => x.cpu), color: "--cpu", area: true }]);
+    miniGrafico($("#g-detalle-mem"), [{ valores: d.serie.map((x) => x.memoria), color: "--mem", area: true }]);
+  } catch (e) { console.warn(e); }
+}
+
+// =====================================================================
+// Vista HISTORIAL
+// =====================================================================
+const RANGOS = [["1 h", 1], ["6 h", 6], ["24 h", 24], ["7 días", 168], ["30 días", 720]];
+let rangoHoras = 6, linea = [], momentoTs = null, cursorTs = null, rangoActual = { desde: 0, hasta: 0 };
+function armarRangos() {
+  $("#rangos-historial").innerHTML = RANGOS.map(([t, h]) => `<button data-h="${h}">${t}</button>`).join("");
+  $$("#rangos-historial button").forEach((b) => (b.onclick = () => { rangoHoras = Number(b.dataset.h); cargarHistorial(); }));
+}
+async function cargarHistorial(centro) {
+  $$("#rangos-historial button").forEach((b) => b.classList.toggle("activo", Number(b.dataset.h) === rangoHoras));
+  const ancho = rangoHoras * 3600000;
+  let hasta = Date.now();
+  if (centro) hasta = Math.min(Date.now(), centro + ancho / 2);
+  const desde = hasta - ancho;
+  rangoActual = { desde, hasta };
+  try {
+    linea = await api(`/api/historial/linea?desde=${desde}&hasta=${hasta}&puntos=400`);
+  } catch (e) { linea = []; }
+  dibujarHistorial();
+}
+function dibujarHistorial() {
+  const canvas = $("#grafico-historial");
+  if (!canvas.offsetParent) return;
+  const { ctx, w, h } = lienzo(canvas);
+  const m = { izq: 44, der: 12, arr: 10, aba: 24 };
+  const W = w - m.izq - m.der, H = h - m.arr - m.aba;
+  const { desde, hasta } = rangoActual;
+  const x = (ts) => m.izq + ((ts - desde) / (hasta - desde)) * W;
+  const y = (v) => m.arr + H - (v / 100) * H;
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = "11px Segoe UI, system-ui, sans-serif"; ctx.fillStyle = css("--suave"); ctx.strokeStyle = css("--borde"); ctx.lineWidth = 1;
+  for (const v of [0, 25, 50, 75, 100]) {
+    ctx.beginPath(); ctx.moveTo(m.izq, Math.round(y(v)) + .5); ctx.lineTo(w - m.der, Math.round(y(v)) + .5); ctx.stroke();
+    ctx.fillText(v + " %", 6, y(v) + 4);
+  }
+  const marcas = 6;
+  for (let i = 0; i <= marcas; i++) {
+    const ts = desde + ((hasta - desde) * i) / marcas;
+    const t = hora(ts, rangoHoras > 24);
+    ctx.fillText(t, Math.min(w - m.der - ctx.measureText(t).width, Math.max(m.izq, x(ts) - ctx.measureText(t).width / 2)), h - 6);
+  }
+  if (!linea.length) {
+    ctx.fillText("Aún no hay datos guardados en este rango. Vigía guarda un resumen por minuto mientras está abierto.", m.izq + 10, m.arr + 24);
+    return;
+  }
+  // Los huecos (más de 3 pasos sin datos) cortan la línea: Vigía estaba cerrado.
+  const paso = linea.length > 1 ? Math.min(...linea.slice(1).map((p, i) => p.ts - linea[i].ts)) : 60000;
+  const trazar = (val, color, ancho, area) => {
+    ctx.beginPath();
+    let previo = null;
+    for (const p of linea) {
+      const px = x(p.ts), py = y(val(p));
+      if (previo === null || p.ts - previo > paso * 3) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      previo = p.ts;
+    }
+    ctx.strokeStyle = css(color); ctx.lineWidth = ancho;
+    if (area) { ctx.globalAlpha = .3; }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  };
+  trazar((p) => p.cpu_max, "--cpu", 1, true);
+  trazar((p) => p.cpu_prom, "--cpu", 1.8);
+  trazar((p) => (p.mem_total ? (p.mem_prom / p.mem_total) * 100 : 0), "--mem", 1.8);
+  for (const [ts, color] of [[cursorTs, "--suave"], [momentoTs, "--acento"]]) {
+    if (ts && ts >= desde && ts <= hasta) {
+      ctx.strokeStyle = css(color); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x(ts), m.arr); ctx.lineTo(x(ts), m.arr + H); ctx.stroke();
+    }
+  }
+  if (cursorTs) {
+    const p = linea.reduce((a, b) => (Math.abs(b.ts - cursorTs) < Math.abs(a.ts - cursorTs) ? b : a));
+    const texto = `${hora(p.ts, true)} · CPU ${pct(p.cpu_prom)} (máx. ${pct(p.cpu_max)}) · Memoria ${bytes(p.mem_prom)}`;
+    const tw = ctx.measureText(texto).width + 12;
+    const tx = Math.min(w - m.der - tw, Math.max(m.izq, x(cursorTs) + 8));
+    ctx.fillStyle = css("--panel-2"); ctx.fillRect(tx, m.arr + 2, tw, 20);
+    ctx.strokeStyle = css("--borde"); ctx.strokeRect(tx + .5, m.arr + 2.5, tw - 1, 19);
+    ctx.fillStyle = css("--texto"); ctx.fillText(texto, tx + 6, m.arr + 16);
+  }
+}
+function tsDesdeEvento(e) {
+  const r = e.target.getBoundingClientRect();
+  const fr = (e.clientX - r.left - 44) / (r.width - 56);
+  if (fr < 0 || fr > 1) return null;
+  return rangoActual.desde + fr * (rangoActual.hasta - rangoActual.desde);
+}
+$("#grafico-historial").addEventListener("mousemove", (e) => { cursorTs = tsDesdeEvento(e); dibujarHistorial(); });
+$("#grafico-historial").addEventListener("mouseleave", () => { cursorTs = null; dibujarHistorial(); });
+$("#grafico-historial").addEventListener("click", (e) => { const ts = tsDesdeEvento(e); if (ts) elegirMomento(ts); });
+$("#momento-elegido").onchange = (e) => {
+  const ts = new Date(e.target.value).getTime();
+  if (!isNaN(ts)) { cargarHistorial(ts); elegirMomento(ts); }
+};
+async function elegirMomento(ts) {
+  // En rangos largos cada punto del gráfico resume varios minutos (desde su
+  // `ts` hasta el siguiente). Se toma el punto más cercano al clic y se busca
+  // el minuto guardado dentro de ese intervalo.
+  let centro = ts, radio = 600000;
+  if (linea.length) {
+    // Mismo cálculo que el servidor: minutos del rango / 400 puntos.
+    const { desde, hasta } = rangoActual;
+    const paso = Math.max(1, Math.ceil(Math.floor((hasta - desde) / 60000) / 400)) * 60000;
+    const cercano = linea.reduce((a, b) => (Math.abs(b.ts + paso / 2 - ts) < Math.abs(a.ts + paso / 2 - ts) ? b : a));
+    if (Math.abs(cercano.ts + paso / 2 - ts) <= paso * 2) { centro = cercano.ts + paso / 2; radio = paso / 2 + 60000; }
+  }
+  momentoTs = ts; dibujarHistorial();
+  const caja = $("#momento");
+  let d = null;
+  try { d = await api(`/api/historial/momento?ts=${Math.round(centro)}&radio=${Math.round(radio)}`); } catch (e) { console.warn(e); }
+  if (!d) { caja.innerHTML = `<div class="vacio">No hay datos cerca de ${hora(ts, true)} (Vigía no estaba abierto).</div>`; return; }
+  const s = d.sistema;
+  // «(otros)» junta cientos de apps pequeñas: va al final, no compite.
+  const otros = d.apps.find((a) => a.nombre === "(otros)");
+  const tabla = (apps, campo, fmt) => `<table><thead><tr><th>Aplicación</th><th class="num">${campo === "cpu_prom" ? "CPU" : "Memoria"}</th></tr></thead><tbody>${
+    apps.filter((a) => a.nombre !== "(otros)").sort((a, b) => b[campo] - a[campo]).slice(0, 10).map((a) => `<tr title="${esc(a.ruta || "")}"><td class="nombre-app recorte">${esc(a.nombre)}${a.descripcion ? `<small>${esc(a.descripcion)}</small>` : ""}</td><td class="num">${fmt(a[campo])}</td></tr>`).join("")}
+    ${otros ? `<tr class="suave"><td>Todas las demás (${esc(otros.descripcion || "")})</td><td class="num">${fmt(otros[campo])}</td></tr>` : ""}</tbody></table>`;
+  caja.innerHTML = `<div class="fila entre"><h3>Qué consumía más el ${new Date(s.ts).toLocaleString("es", { dateStyle: "full", timeStyle: "short" })}</h3>
+    <span class="suave chico">Sistema: CPU ${pct(s.cpu_prom)} (máx. ${pct(s.cpu_max)}) · Memoria ${bytes(s.mem_prom)} de ${bytes(s.mem_total)} · Red ↓ ${porSeg(s.red_rx)} ↑ ${porSeg(s.red_tx)}</span></div>
+    <div class="dos-col bloque"><div>${tabla(d.apps, "cpu_prom", pct)}</div><div>${tabla(d.apps, "mem_prom", bytes)}</div></div>`;
+}
+AL_ENTRAR.historial = () => cargarHistorial();
+// Exportar: la descarga se pide con fetch (para enviar el token) y se
+// entrega al navegador como un archivo.
+$$("[data-exportar]").forEach((b) => (b.onclick = async () => {
+  const { desde, hasta } = rangoActual;
+  try {
+    const r = await fetch(`/api/exportar?tipo=${b.dataset.exportar}&desde=${Math.round(desde)}&hasta=${Math.round(hasta)}`, { headers: { "X-Vigia-Token": TOKEN } });
+    if (!r.ok) throw new Error(r.statusText);
+    const nombre = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "vigia.csv";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = nombre;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e) { alert("No se pudo exportar: " + e.message); }
+}));
+
+// =====================================================================
+// Vista APLICACIONES
+// =====================================================================
+const PERIODOS = [["Hoy", "hoy"], ["Ayer", "ayer"], ["Últimos 7 días", "semana"], ["Últimos 30 días", "mes"]];
+let periodo = "hoy";
+function rangoPeriodo(p) {
+  const medianoche = new Date(); medianoche.setHours(0, 0, 0, 0);
+  const m = medianoche.getTime(), ahora = Date.now();
+  if (p === "ayer") return [m - 86400000, m];
+  if (p === "semana") return [ahora - 7 * 86400000, ahora];
+  if (p === "mes") return [ahora - 30 * 86400000, ahora];
+  return [m, ahora];
+}
+function armarPeriodos() {
+  $("#periodos-apps").innerHTML = PERIODOS.map(([t, p]) => `<button data-p="${p}">${t}</button>`).join("");
+  $$("#periodos-apps button").forEach((b) => (b.onclick = () => { periodo = b.dataset.p; cargarApps(); }));
+}
+$("#orden-apps").onchange = () => cargarApps();
+async function cargarApps() {
+  $$("#periodos-apps button").forEach((b) => b.classList.toggle("activo", b.dataset.p === periodo));
+  const [desde, hasta] = rangoPeriodo(periodo);
+  const ordenApps = $("#orden-apps").value;
+  let d;
+  try { d = await api(`/api/apps?desde=${desde}&hasta=${hasta}&orden=${ordenApps}&limite=50`); } catch (e) { return; }
+  const cuerpo = $("#tabla-apps tbody");
+  if (!d.apps.length) { cuerpo.innerHTML = `<tr><td colspan="7" class="vacio">Sin datos en este período todavía.</td></tr>`; return; }
+  const campo = { cpu: "cpu_prom", memoria: "mem_prom", io: "io_prom" }[ordenApps];
+  const max = Math.max(...d.apps.map((a) => a[campo])) || 1;
+  const barra = (a, c, texto) => c === campo
+    ? `<td class="num celda-barra"><div class="relleno" style="width:${((a[c] / max) * 100).toFixed(1)}%"></div><span>${texto}</span></td>` : `<td class="num">${texto}</td>`;
+  cuerpo.innerHTML = d.apps.map((a) => `<tr title="${esc(a.ruta || "")}">
+    <td class="nombre-app recorte">${esc(a.descripcion || a.nombre)}<small>${esc(a.descripcion ? a.nombre : "")}${a.empresa ? " · " + esc(a.empresa) : ""}</small></td>
+    ${barra(a, "cpu_prom", pct(a.cpu_prom))}<td class="num">${pct(a.cpu_max)}</td>
+    ${barra(a, "mem_prom", bytes(a.mem_prom))}<td class="num">${bytes(a.mem_max)}</td>
+    ${barra(a, "io_prom", porSeg(a.io_prom))}<td class="num">${duracion(a.minutos * 60000)}</td></tr>`).join("");
+}
+AL_ENTRAR.aplicaciones = () => cargarApps();
+
+// =====================================================================
+// Vista SEMANA (resumen de los últimos 7 días)
+// =====================================================================
+let semanaDias = [];
+async function cargarSemana() {
+  const hasta = Date.now(), desde = hasta - 7 * 86400000;
+  let r, linea7;
+  try {
+    [r, linea7] = await Promise.all([
+      api(`/api/resumen?desde=${desde}&hasta=${hasta}`),
+      api(`/api/historial/linea?desde=${desde}&hasta=${hasta}&puntos=168`),
+    ]);
+  } catch (e) { return; }
+  $("#semana-cobertura").textContent = r.minutos
+    ? `Con datos de ${duracion(r.minutos * 60000)} (Vigía solo registra mientras está abierto).` : "";
+  if (!r.minutos) {
+    $("#semana-tarjetas").innerHTML = `<div class="panel vacio" style="grid-column:1/-1">Todavía no hay datos de esta semana.</div>`;
+  } else {
+    const pico = r.picos_cpu[0];
+    $("#semana-tarjetas").innerHTML = `
+      <div class="panel tarjeta"><div class="titulo">CPU promedio</div><div class="valor">${pct(r.cpu_prom)}</div></div>
+      <div class="panel tarjeta"><div class="titulo">Memoria promedio en uso</div><div class="valor">${bytes(r.mem_prom)}</div></div>
+      <div class="panel tarjeta"><div class="titulo">La que más CPU usó</div><div class="valor" style="font-size:18px">${esc(r.top_cpu[0]?.descripcion || r.top_cpu[0]?.nombre || "–")}</div></div>
+      <div class="panel tarjeta"><div class="titulo">Mayor carga</div><div class="valor" style="font-size:18px">${pico ? `${pct(pico.cpu_prom)} · ${hora(pico.ts, true)}` : "–"}</div></div>`;
+  }
+  const listaApps = (apps, campo, fmt) => apps.length ? `<table><tbody>${apps.map((a) => `<tr title="${esc(a.ruta || "")}">
+    <td class="nombre-app recorte">${esc(a.descripcion || a.nombre)}<small>${a.descripcion ? esc(a.nombre) : ""}</small></td>
+    <td class="num">${fmt(a[campo])}</td></tr>`).join("")}</tbody></table>` : `<p class="suave">Sin datos.</p>`;
+  $("#semana-cpu").innerHTML = listaApps(r.top_cpu, "cpu_prom", pct);
+  $("#semana-mem").innerHTML = listaApps(r.top_memoria, "mem_prom", bytes);
+  const listaPicos = (picos, cpu) => picos.length ? `<table><thead><tr><th>Cuándo</th><th class="num">${cpu ? "CPU" : "Memoria"}</th><th>Qué más consumía</th></tr></thead><tbody>${
+    picos.map((p) => `<tr data-ts="${p.ts}" title="Ver en el Historial"><td>${new Date(p.ts).toLocaleString("es", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+      <td class="num">${cpu ? pct(p.cpu_prom) : bytes(p.mem_prom)}</td>
+      <td class="recorte">${esc(p.app || "–")}${p.app ? ` <span class="suave chico">${cpu ? pct(p.app_valor) : bytes(p.app_valor)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="suave">Sin datos.</p>`;
+  $("#semana-picos-cpu").innerHTML = listaPicos(r.picos_cpu, true);
+  $("#semana-picos-mem").innerHTML = listaPicos(r.picos_memoria, false);
+  // Clic en un pico: ir al Historial en ese momento.
+  $$("#semana-picos-cpu tr[data-ts], #semana-picos-mem tr[data-ts]").forEach((tr) => (tr.onclick = () => {
+    const ts = Number(tr.dataset.ts);
+    rangoHoras = 6; irA("historial"); cargarHistorial(ts).then(() => elegirMomento(ts));
+  }));
+  // Promedio de CPU por día (en la hora local de este equipo).
+  const porDia = new Map();
+  for (const p of linea7) {
+    const d = new Date(p.ts); d.setHours(0, 0, 0, 0);
+    const k = d.getTime(), a = porDia.get(k) || { suma: 0, n: 0, mem: 0, total: p.mem_total };
+    a.suma += p.cpu_prom * p.muestras; a.mem += p.mem_prom * p.muestras; a.n += p.muestras; porDia.set(k, a);
+  }
+  semanaDias = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i);
+    const a = porDia.get(d.getTime());
+    semanaDias.push({ dia: d, cpu: a ? a.suma / a.n : null, mem: a && a.total ? (a.mem / a.n / a.total) * 100 : null });
+  }
+  dibujarSemana();
+}
+function dibujarSemana() {
+  const canvas = $("#g-semana");
+  if (!canvas.offsetParent) return;
+  const { ctx, w, h } = lienzo(canvas);
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = "11px Segoe UI, system-ui, sans-serif";
+  const ancho = w / 7, alto = h - 34;
+  semanaDias.forEach((d, i) => {
+    const x = i * ancho;
+    ctx.fillStyle = css("--suave");
+    const etiqueta = d.dia.toLocaleDateString("es", { weekday: "short", day: "numeric" });
+    ctx.fillText(etiqueta, x + ancho / 2 - ctx.measureText(etiqueta).width / 2, h - 6);
+    if (d.cpu == null) { ctx.fillText("sin datos", x + ancho / 2 - 22, h - 26); return; }
+    const barra = (v, color, dx) => {
+      const bh = (v / 100) * alto;
+      ctx.fillStyle = css(color); ctx.fillRect(x + ancho / 2 + dx, h - 20 - bh, 14, bh);
+    };
+    barra(d.cpu, "--cpu", -16); barra(d.mem, "--mem", 2);
+    ctx.fillStyle = css("--texto");
+    const t = `${nf0.format(d.cpu)} % · ${nf0.format(d.mem)} %`;
+    ctx.fillText(t, x + ancho / 2 - ctx.measureText(t).width / 2, h - 24 - (Math.max(d.cpu, d.mem) / 100) * alto);
+  });
+}
+AL_ENTRAR.semana = cargarSemana;
+
+// =====================================================================
+// Vista DISCO
+// =====================================================================
+let analisisDisco = null, sondeoDisco = null;
+function unirRuta(a, b) { return a.endsWith("\\") ? a + b : a + "\\" + b; }
+async function cargarDisco(id) {
+  try {
+    const lista = await api("/api/disco/lista");
+    $("#lista-disco").innerHTML = lista.length
+      ? lista.map((g) => `<option value="${g.id}">${esc(g.raiz)} · ${hora(g.fin_ms, true)} · ${bytes(g.total)}${g.completo ? "" : " (incompleto)"}</option>`).join("")
+      : `<option value="">Ninguno todavía</option>`;
+    const d = await api("/api/disco/analisis" + (id ? `?id=${id}` : ""));
+    if (d.analisis) $("#lista-disco").value = String(d.analisis.id);
+    pintarDisco(d);
+  } catch (e) { console.warn(e); }
+  const p = await api("/api/disco/progreso").catch(() => null);
+  if (p && p.en_curso) seguirProgreso();
+}
+function atajosDisco() {
+  const unidades = ultima ? ultima.unidades : [];
+  $("#atajos-disco").innerHTML = unidades.map((u) => `<button data-r="${esc(u.raiz)}">${esc(u.raiz)}</button>`).join("");
+  $$("#atajos-disco button").forEach((b) => (b.onclick = () => { $("#ruta-disco").value = b.dataset.r; }));
+}
+$("#lista-disco").onchange = (e) => e.target.value && cargarDisco(e.target.value);
+$("#analizar-disco").onclick = async () => {
+  const ruta = $("#ruta-disco").value.trim();
+  if (!ruta) { $("#ruta-disco").focus(); return; }
+  try {
+    await api("/api/disco/analizar", { method: "POST", body: JSON.stringify({ ruta }) });
+    seguirProgreso();
+  } catch (e) { mostrarProgreso(`<span style="color:var(--peligro)">${esc(e.message)}</span>`); }
+};
+function mostrarProgreso(html) { const c = $("#progreso-disco"); c.style.display = html ? "block" : "none"; c.innerHTML = html; }
+function seguirProgreso() {
+  clearInterval(sondeoDisco);
+  const paso = async () => {
+    let p;
+    try { p = await api("/api/disco/progreso"); } catch (e) { return; }
+    if (p.en_curso) {
+      mostrarProgreso(`<div class="fila entre"><span>Analizando <b>${esc(p.raiz)}</b>: ${nf0.format(p.carpetas)} carpetas, ${nf0.format(p.archivos)} archivos, ${bytes(p.bytes)}${p.errores ? `, ${p.errores} sin permiso` : ""}</span>
+        <button id="cancelar-disco">Cancelar</button></div><div class="suave chico recorte" style="max-width:100%">${esc(p.actual)}</div>`);
+      $("#cancelar-disco").onclick = () => api("/api/disco/cancelar", { method: "POST" });
+    } else {
+      clearInterval(sondeoDisco);
+      mostrarProgreso(p.fallo ? `<span style="color:var(--peligro)">No se pudo guardar: ${esc(p.fallo)}</span>` : "");
+      cargarDisco(p.ultimo_id);
+    }
+  };
+  paso();
+  sondeoDisco = setInterval(paso, 600);
+}
+function pintarDisco(d) {
+  const caja = $("#resultado-disco");
+  const a = d.analisis;
+  analisisDisco = a;
+  if (!a) { caja.innerHTML = `<div class="panel bloque vacio">Elige una carpeta o unidad y presiona «Analizar».</div>`; return; }
+  const seg = Math.max(1, Math.round((a.fin_ms - a.inicio_ms) / 1000));
+  const extra = [
+    a.completo ? "" : `<b style="color:var(--alerta)">Incompleto (cancelado)</b>`,
+    a.errores ? `${nf0.format(a.errores)} carpetas sin permiso` : "",
+    a.enlaces_omitidos ? `${nf0.format(a.enlaces_omitidos)} enlaces omitidos` : "",
+    a.en_la_nube ? `${bytes(a.en_la_nube)} solo en la nube (no ocupan este disco)` : "",
+  ].filter(Boolean).join(" · ");
+  const maxTipo = a.tipos.length ? a.tipos[0].bytes : 1;
+  let cambios = "";
+  if (d.anterior && d.cambios) {
+    const crecieron = d.cambios.filter((c) => c.diferencia > 0).slice(0, 15);
+    const dif = a.total - d.anterior.total;
+    cambios = `<div class="panel bloque"><div class="fila entre"><h3>Qué creció desde el ${hora(d.anterior.fin_ms, true)}</h3>
+      <span class="suave chico">Total: ${dif >= 0 ? "+" : "−"}${bytes(Math.abs(dif))}</span></div>
+      ${crecieron.length ? `<table class="bloque"><thead><tr><th>Carpeta</th><th class="num">Antes</th><th class="num">Ahora</th><th class="num">Creció</th></tr></thead><tbody>
+      ${crecieron.map((c) => `<tr><td class="recorte" title="${esc(c.ruta)}">${esc(c.ruta)}</td><td class="num">${bytes(c.antes)}</td><td class="num">${bytes(c.ahora)}</td><td class="num">+${bytes(c.diferencia)}</td></tr>`).join("")}
+      </tbody></table>` : `<p class="suave">Ninguna carpeta creció.</p>`}</div>`;
+  }
+  caja.innerHTML = `
+    <div class="panel bloque"><div class="fila entre"><h3>${esc(a.raiz)}: ${bytes(a.total)} en ${nf0.format(a.archivos)} archivos y ${nf0.format(a.carpetas)} carpetas</h3>
+      <span class="suave chico">${new Date(a.fin_ms).toLocaleString("es")} · tardó ${seg} s</span></div>
+      ${extra ? `<p class="suave chico">${extra}</p>` : ""}</div>
+    ${cambios}
+    <div class="dos-col bloque">
+      <div class="panel"><h3>Carpetas</h3><div id="arbol-disco" class="bloque"></div></div>
+      <div class="panel"><h3>Espacio por tipo de archivo</h3><div class="bloque">${a.tipos.slice(0, 20).map((t) => `
+        <div class="fila entre chico"><span>${t.extension ? "." + esc(t.extension) : "(sin extensión)"} <span class="suave">${nf0.format(t.archivos)} archivos</span></span><span>${bytes(t.bytes)}</span></div>
+        <div class="barra" style="margin:2px 0 8px"><div style="width:${((t.bytes / maxTipo) * 100).toFixed(1)}%"></div></div>`).join("")}</div></div>
+    </div>
+    <div class="panel bloque"><h3>Archivos más grandes</h3>
+      <div class="tabla-caja bloque" style="max-height:480px"><table><thead><tr><th>Archivo</th><th class="num">Tamaño</th><th>Modificado</th><th></th></tr></thead><tbody>
+      ${a.grandes.map((g) => `<tr><td class="recorte" style="max-width:640px" title="${esc(g.ruta)}">${esc(g.ruta)}</td><td class="num">${bytes(g.tamano)}</td><td>${hora(g.modificado_ms, true)}</td>
+        <td><button class="abrir-explorador" data-ruta="${esc(g.ruta)}">Mostrar en el Explorador</button></td></tr>`).join("")}
+      </tbody></table></div></div>`;
+  $("#arbol-disco").appendChild(nodoArbol(a.arbol, a.raiz, a.arbol.tamano, true));
+  $$(".abrir-explorador", caja).forEach((b) => (b.onclick = () => abrirEnExplorador(b.dataset.ruta)));
+}
+async function abrirEnExplorador(ruta) {
+  try { await api("/api/disco/abrir", { method: "POST", body: JSON.stringify({ id: analisisDisco.id, ruta }) }); }
+  catch (e) { alert("No se pudo abrir: " + e.message); }
+}
+// Árbol de carpetas: los hijos se dibujan recién al abrir cada carpeta.
+function nodoArbol(n, ruta, total, abierto) {
+  const d = document.createElement("details");
+  d.open = !!abierto;
+  const p = total ? (n.tamano / total) * 100 : 0;
+  d.innerHTML = `<summary class="fila entre chico" style="cursor:pointer;gap:8px;padding:2px 0">
+      <span class="recorte" style="max-width:55%">${esc(n.nombre)}</span>
+      <span class="fila" style="gap:8px"><span class="barra" style="width:90px"><div style="width:${p.toFixed(1)}%"></div></span>
+      <span style="min-width:70px;text-align:right">${bytes(n.tamano)}</span>
+      <button class="chico" title="Mostrar en el Explorador" style="padding:1px 6px">Abrir</button></span></summary>`;
+  $("button", d).onclick = (e) => { e.preventDefault(); abrirEnExplorador(ruta); };
+  const hijos = document.createElement("div");
+  hijos.style.marginLeft = "16px";
+  d.appendChild(hijos);
+  const llenar = () => {
+    if (hijos.childElementCount) return;
+    for (const h of n.hijos) hijos.appendChild(nodoArbol(h, unirRuta(ruta, h.nombre), total, false));
+    if (n.otros > 0) hijos.insertAdjacentHTML("beforeend", `<div class="suave chico" style="padding:2px 0">Carpetas más pequeñas: ${bytes(n.otros)}</div>`);
+  };
+  if (d.open) llenar();
+  d.addEventListener("toggle", () => d.open && llenar());
+  return d;
+}
+AL_ENTRAR.disco = () => { atajosDisco(); cargarDisco(); };
+
+// =====================================================================
+// Vista INICIO
+// =====================================================================
+async function cargarInicio() {
+  let entradas, avisos;
+  try { [entradas, avisos] = await Promise.all([api("/api/inicio"), api("/api/avisos?limite=500")]); } catch (e) { return; }
+  $("#tabla-inicio tbody").innerHTML = entradas.length ? entradas.map((e) => {
+    const estado = e.habilitada === false ? `<span class="etiqueta">Desactivada</span>` : `<span class="etiqueta">Activa</span>`;
+    const falta = e.existe === false ? ` <span class="etiqueta nueva" title="El archivo no existe">No encontrado</span>` : "";
+    return `<tr title="${esc(e.ejecutable || "")}"><td class="nombre-app recorte">${esc(e.nombre)}${e.descripcion ? `<small>${esc(e.descripcion)}</small>` : ""}</td>
+      <td>${estado}${falta}</td><td class="recorte">${esc(e.empresa || "No declarada")}</td>
+      <td class="recorte" style="max-width:420px">${esc(e.comando)}</td><td class="suave chico">${esc(e.origen)}</td></tr>`;
+  }).join("") : `<tr><td colspan="5" class="vacio">No hay programas de inicio.</td></tr>`;
+  const cambios = avisos.avisos.filter((a) => a.tipo.startsWith("inicio_"));
+  $("#cambios-inicio").innerHTML = cambios.length ? listaAvisos(cambios)
+    : `<p class="suave">Sin cambios desde que Vigía empezó a vigilar. Vigía revisa cada minuto.</p>`;
+}
+$("#revisar-inicio").onclick = async () => { await api("/api/revisar", { method: "POST" }).catch(() => {}); cargarInicio(); };
+AL_ENTRAR.inicio = cargarInicio;
+
+// =====================================================================
+// Vista CONEXIONES
+// =====================================================================
+let conexiones = [];
+async function cargarConexiones() {
+  let d;
+  try { d = await api("/api/conexiones"); } catch (e) { return; }
+  $("#tabla-escucha tbody").innerHTML = d.escucha.map((p) => `<tr><td class="nombre-app">${esc(p.proceso)}</td><td class="num">${p.pid}</td>
+    <td>${p.protocolo}</td><td class="num">${p.puerto}</td><td>${esc(p.direccion)}</td>
+    <td><span class="etiqueta ${p.expuesto ? "nueva" : ""}">${esc(p.accesible[0].toUpperCase() + p.accesible.slice(1))}</span></td></tr>`).join("");
+  conexiones = d.conexiones.filter((c) => c.protocolo === "TCP" && c.remota && c.estado !== "en escucha");
+  pintarConexiones();
+}
+function pintarConexiones() {
+  const f = $("#filtro-conexiones").value.trim().toLowerCase();
+  const filas = conexiones.filter((c) => !f || [c.proceso, c.remota, String(c.pid)].some((x) => (x || "").toLowerCase().includes(f)))
+    .sort((a, b) => a.proceso.localeCompare(b.proceso) || a.puerto_remoto - b.puerto_remoto);
+  const dir = (ip, p) => (ip.includes(":") ? `[${esc(ip)}]` : esc(ip)) + ":" + p;
+  $("#tabla-conexiones tbody").innerHTML = filas.length ? filas.map((c) => `<tr title="${esc(c.ruta || "")}"><td class="nombre-app">${esc(c.proceso)}</td>
+    <td class="num">${c.pid}</td><td>${c.protocolo}</td><td>${dir(c.local, c.puerto_local)}</td><td>${dir(c.remota, c.puerto_remoto)}</td>
+    <td>${esc(c.alcance)}</td><td>${esc(c.estado)}</td></tr>`).join("") : `<tr><td colspan="7" class="vacio">Sin conexiones.</td></tr>`;
+}
+$("#filtro-conexiones").oninput = pintarConexiones;
+$("#refrescar-conexiones").onclick = cargarConexiones;
+AL_ENTRAR.conexiones = cargarConexiones;
+
+// =====================================================================
+// Vista AVISOS
+// =====================================================================
+function listaAvisos(avisos) {
+  return avisos.map((a) => `<div style="padding:8px 0;border-bottom:1px solid var(--borde)">
+    <div class="fila entre"><b>${esc(a.titulo)}</b><span class="suave chico">${a.visto ? "" : `<span class="etiqueta nueva">Nuevo</span> `}${new Date(a.ts).toLocaleString("es")}</span></div>
+    <div class="suave chico" style="word-break:break-all">${esc(a.detalle)}</div></div>`).join("");
+}
+async function cargarAvisos() {
+  let d;
+  try { d = await api("/api/avisos?limite=300"); } catch (e) { return; }
+  $("#lista-avisos").innerHTML = d.avisos.length ? listaAvisos(d.avisos) : `<div class="vacio">No hay avisos.</div>`;
+  marcarContador(d.sin_ver);
+}
+function marcarContador(n) {
+  const b = $('#nav button[data-v="avisos"]');
+  if (b) b.textContent = n ? `Avisos (${n})` : "Avisos";
+}
+$("#marcar-vistos").onclick = async () => { await api("/api/avisos/vistos", { method: "POST" }).catch(() => {}); cargarAvisos(); };
+
+// ---------- Reglas ----------
+let reglas = null;
+async function cargarReglas() {
+  try { reglas = await api("/api/reglas"); } catch (e) { return; }
+  const n = (campo, min, max, paso) => `<input type="number" data-campo="${campo}" value="${reglas[campo]}" min="${min}" max="${max}" step="${paso}" style="width:72px">`;
+  const c = (campo) => `<input type="checkbox" data-campo="${campo}" ${reglas[campo] ? "checked" : ""}>`;
+  $("#reglas").innerHTML = `<div class="panel"><div class="fila entre"><h3>Reglas</h3><span class="suave chico" id="reglas-estado"></span></div>
+    <div class="bloque" style="display:grid;gap:10px">
+      <label class="fila">${c("memoria_activa")} Memoria del sistema por encima de ${n("memoria_pct", 10, 100, 1)} % durante ${n("memoria_min", 1, 1440, 1)} minutos</label>
+      <label class="fila">${c("cpu_activa")} Un proceso usa más de ${n("cpu_pct", 1, 100, 1)} % de la CPU del equipo durante ${n("cpu_min", 1, 1440, 1)} minutos</label>
+      <label class="fila">${c("disco_activa")} Una unidad tiene menos de ${n("disco_pct", 0.1, 99, 0.5)} % de espacio libre</label>
+      <label class="fila">${c("inicio_activa")} Aparece o desaparece un programa de inicio</label>
+      <label class="fila">${c("puerto_activa")} Un programa empieza a escuchar en un puerto TCP nuevo</label>
+      <label class="fila" style="margin-left:26px">${c("puerto_solo_red")} Solo si acepta conexiones de otros equipos (ignora los de 127.0.0.1, comunes en herramientas de desarrollo)</label>
+    </div>
+    <label class="fila bloque">${c("notificar_windows")} Mostrar también una notificación en la esquina de la pantalla (aunque el navegador esté cerrado)</label>
+    <div class="fila bloque"><button id="guardar-reglas" class="activo">Guardar reglas</button>
+      <span class="suave chico">Un mismo aviso no se repite antes de una hora (seis horas para el espacio en disco).</span></div></div>`;
+  $("#guardar-reglas").onclick = guardarReglas;
+}
+async function guardarReglas() {
+  const nuevas = { ...reglas };
+  $$("#reglas [data-campo]").forEach((i) => { nuevas[i.dataset.campo] = i.type === "checkbox" ? i.checked : Number(i.value); });
+  try {
+    reglas = await api("/api/reglas", { method: "POST", body: JSON.stringify(nuevas) });
+    await cargarReglas();
+    $("#reglas-estado").textContent = "Guardadas.";
+  } catch (e) { $("#reglas-estado").textContent = "No se pudieron guardar: " + e.message; }
+}
+AL_ENTRAR.avisos = () => { cargarReglas(); cargarAvisos(); };
+
+// =====================================================================
+// Arranque
+// =====================================================================
+function redibujarTodo() {
+  if (ultima && vista === "ahora") pintarAhora();
+  if (vista === "historial") dibujarHistorial();
+  if (vista === "semana") dibujarSemana();
+}
+window.addEventListener("resize", redibujarTodo);
+async function arrancar() {
+  aplicarTema(localStorage.getItem("vigia-tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"));
+  armarNav(); armarRangos(); armarPeriodos();
+  const inicial = location.hash.slice(1);
+  irA(VISTAS.some(([v]) => v === inicial) ? inicial : "ahora");
+  if (!TOKEN) { mostrarSinToken(); return; }
+  // Si Vigía todavía no responde, se reintenta cada 3 s.
+  for (;;) {
+    try { pidVigia = (await api("/api/estado")).pid; break; }
+    catch (e) { if (sinToken) return; await new Promise((r) => setTimeout(r, 3000)); }
+  }
+  await actualizarAhora();
+  // Se actualiza cada 2 s, solo mientras la pestaña está visible.
+  setInterval(() => { if (!document.hidden && vista === "ahora") actualizarAhora(); }, 2000);
+  // Contador de avisos sin ver en el menú, cada 30 s.
+  const contar = () => api("/api/avisos?limite=1").then((d) => marcarContador(d.sin_ver)).catch(() => {});
+  contar();
+  setInterval(() => { if (!document.hidden) contar(); }, 30000);
+}
+arrancar();
+</script>
+</body>
+</html>
